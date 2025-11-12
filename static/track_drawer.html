@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Typhoon Track Drawing</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.7.1/dist/leaflet.css" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        * {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        html, body {
+            height: 100%;
+            width: 100%;
+            overflow: hidden;
+        }
+
+        body {
+            display: flex;
+            flex-direction: column;
+        }
+
+        #map {
+            flex: 1;
+            width: 100%;
+        }
+
+        .controls {
+            padding: 10px;
+            background: #f8f9fa;
+            border-radius: 4px;
+            z-index: 500;
+        }
+        button {
+            padding: 8px 16px;
+            margin: 5px;
+            background: #2563eb;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+        }
+        button:hover {
+            background: #1d4ed8;
+        }
+        button:disabled {
+            background: #6c757d;
+            cursor: not-allowed;
+        }
+        #loading-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.7);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+        .loading-spinner {
+            width: 50px;
+            height: 50px;
+            border: 5px solid #f3f3f3;
+            border-top: 5px solid #2563eb;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        .loading-text {
+            color: white;
+            margin-top: 20px;
+            font-size: 18px;
+            font-weight: 500;
+        }
+
+        /* Modal Styles */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 2000;
+        }
+
+        .modal {
+            background: white;
+            border-radius: 12px;
+            padding: 28px;
+            width: 420px;
+            max-width: 90vw;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.12);
+        }
+
+        .modal-header {
+            margin-bottom: 24px;
+            padding-bottom: 16px;
+            border-bottom: 1px solid #e5e7eb;
+        }
+
+        .modal-title {
+            margin: 0;
+            font-size: 20px;
+            font-weight: 600;
+            color: #111827;
+            letter-spacing: -0.025em;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 500;
+            color: #374151;
+            font-size: 14px;
+            letter-spacing: -0.025em;
+        }
+
+        .form-input {
+            width: 100%;
+            padding: 12px 16px;
+            border: 1px solid #d1d5db;
+            border-radius: 8px;
+            font-size: 15px;
+            font-weight: 400;
+            box-sizing: border-box;
+            transition: all 0.2s ease;
+        }
+
+        .form-input:focus {
+            outline: none;
+            border-color: #2563eb;
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+        }
+
+        .modal-actions {
+            display: flex;
+            gap: 12px;
+            justify-content: flex-end;
+            margin-top: 28px;
+            padding-top: 20px;
+            border-top: 1px solid #e5e7eb;
+        }
+
+        .btn-secondary {
+            background: #6b7280;
+            color: white;
+            padding: 10px 20px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            transition: background-color 0.2s ease;
+        }
+
+        .btn-secondary:hover {
+            background: #4b5563;
+        }
+
+        .btn-primary {
+            background: #2563eb;
+            color: white;
+            padding: 10px 20px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            transition: background-color 0.2s ease;
+        }
+
+        .btn-primary:hover {
+            background: #1d4ed8;
+        }
+
+        /* Floating Track Data Panel */
+        .floating-track-panel {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            width: 400px;
+            max-height: 60vh;
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 12px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.15);
+            z-index: 1000;
+            overflow: hidden;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .track-panel-header {
+            padding: 16px 20px;
+            background: rgba(37, 99, 235, 0.1);
+            border-bottom: 1px solid rgba(229, 231, 235, 0.5);
+        }
+
+        .track-panel-title {
+            margin: 0;
+            font-size: 16px;
+            font-weight: 600;
+            color: #111827;
+        }
+
+        .track-panel-content {
+            max-height: calc(60vh - 60px);
+            overflow-y: auto;
+        }
+
+        .track-table-compact {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .track-table-compact th,
+        .track-table-compact td {
+            padding: 8px 6px;
+            text-align: left;
+            border-bottom: 1px solid rgba(229, 231, 235, 0.5);
+            font-size: 11px;
+        }
+
+        .track-table-compact th {
+            background: rgba(249, 250, 251, 0.8);
+            font-weight: 600;
+            color: #374151;
+            position: sticky;
+            top: 0;
+            z-index: 1;
+        }
+
+        .track-table-compact tr:hover {
+            background: rgba(249, 250, 251, 0.5);
+        }
+
+        .no-data-compact {
+            text-align: center;
+            color: #6b7280;
+            font-style: italic;
+            padding: 20px;
+            font-size: 13px;
+        }
+
+        /* Hide panel on small screens */
+        @media (max-width: 768px) {
+            .floating-track-panel {
+                width: calc(100vw - 40px);
+                max-width: 350px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="loading-overlay">
+        <div style="text-align: center;">
+            <div class="loading-spinner"></div>
+            <div class="loading-text">Loading map...</div>
+        </div>
+    </div>
+
+    <div class="controls">
+        <button onclick="togglePointMode()" id="pointButton">Add Points</button>
+        <button onclick="clearTrack()">Clear Track</button>
+        <button onclick="downloadTrack()">Download Track</button>
+    </div>
+
+    <div id="map"></div>
+
+    <!-- Floating Track Data Panel -->
+    <div id="floatingTrackPanel" class="floating-track-panel">
+        <div class="track-panel-header">
+            <h3 class="track-panel-title">Track Points (<span id="pointCount">0</span>)</h3>
+        </div>
+        <div class="track-panel-content">
+            <div id="trackTableContainer">
+                <div class="no-data-compact">No track points added yet.</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Point Data Modal -->
+    <div id="pointModal" class="modal-overlay">
+        <div class="modal">
+            <div class="modal-header">
+                <h3 class="modal-title">Add Point Data</h3>
+            </div>
+            <form id="pointForm">
+                <div class="form-group">
+                    <label class="form-label" for="dateInput">Date</label>
+                    <input type="date" id="dateInput" class="form-input" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="hourInput">Hour (UTC)</label>
+                    <select id="hourInput" class="form-input" required>
+                        <option value="">Select hour</option>
+                        <option value="00">00:00</option>
+                        <option value="03">03:00</option>
+                        <option value="06">06:00</option>
+                        <option value="09">09:00</option>
+                        <option value="12">12:00</option>
+                        <option value="15">15:00</option>
+                        <option value="18">18:00</option>
+                        <option value="21">21:00</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="cycloneSpeed">Cyclone Speed (kts)</label>
+                    <input type="number" id="cycloneSpeed" class="form-input" step="0.1" min="0" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="windSpeed">Wind Speed (kts)</label>
+                    <input type="number" id="windSpeed" class="form-input" step="0.1" min="0" required>
+                </div>
+                <div class="modal-actions">
+                    <button type="button" class="btn-secondary" onclick="cancelPoint()">Cancel</button>
+                    <button type="submit" class="btn-primary">Add Point</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.7.1/dist/leaflet.js"></script>
+    <script>
+        // Hide loading overlay when everything is loaded
+        window.addEventListener('load', function() {
+            document.getElementById('loading-overlay').style.display = 'none';
+        });
+
+        // Handle window resize to update map size
+        window.addEventListener('resize', function() {
+            map.invalidateSize();
+        });
+
+        // Center map on Philippines with appropriate zoom level
+        let map = L.map('map').setView([12.8797, 121.7740], 5);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '© OpenStreetMap contributors'
+        }).addTo(map);
+
+        // Track data storage
+        let trackPoints = [];
+        let isPointMode = false;
+        let currentClickCoords = null;
+        let trackLine = null;
+
+        // Custom marker icon for typhoon points
+        let typhoonIcon = L.divIcon({
+            className: 'typhoon-marker',
+            html: '<div style="background: #2563eb; border: 2px solid white; border-radius: 50%; width: 12px; height: 12px; box-shadow: 0 2px 4px rgba(0,0,0,0.3);"></div>',
+            iconSize: [12, 12],
+            iconAnchor: [6, 6]
+        });
+
+        function togglePointMode() {
+            let pointButton = document.getElementById('pointButton');
+            isPointMode = !isPointMode;
+
+            if (isPointMode) {
+                pointButton.textContent = 'Stop Adding Points';
+                pointButton.style.background = '#dc3545';
+                map.getContainer().style.cursor = 'crosshair';
+            } else {
+                pointButton.textContent = 'Add Points';
+                pointButton.style.background = '#2563eb';
+                map.getContainer().style.cursor = '';
+            }
+        }
+
+        function clearTrack() {
+            trackPoints = [];
+            map.eachLayer(function(layer) {
+                if (layer instanceof L.Marker || layer instanceof L.Polyline) {
+                    map.removeLayer(layer);
+                }
+            });
+            trackLine = null;
+            updateTrackTable(); // Clear table as well
+            document.getElementById('pointCount').textContent = '0';
+        }
+
+        function showPointModal(coords) {
+            currentClickCoords = coords;
+            document.getElementById('pointModal').style.display = 'flex';
+
+            // Set default date to current date
+            const now = new Date();
+            const localDate = now.toISOString().split('T')[0];
+            document.getElementById('dateInput').value = localDate;
+
+            // Set default hour to nearest ibtracs time
+            const currentHour = now.getHours();
+            const ibtracsHours = [0, 3, 6, 9, 12, 15, 18, 21];
+            const nearestHour = ibtracsHours.reduce((prev, curr) =>
+                Math.abs(curr - currentHour) < Math.abs(prev - currentHour) ? curr : prev
+            );
+            document.getElementById('hourInput').value = nearestHour.toString().padStart(2, '0');
+
+            // Focus on first input
+            document.getElementById('dateInput').focus();
+        }
+
+        function cancelPoint() {
+            document.getElementById('pointModal').style.display = 'none';
+            document.getElementById('pointForm').reset();
+            currentClickCoords = null;
+        }
+
+        function addPointToTrack(pointData) {
+            trackPoints.push(pointData);
+
+            // Add marker to map
+            let marker = L.marker([pointData.coordinates[1], pointData.coordinates[0]], {
+                icon: typhoonIcon
+            }).addTo(map);
+
+            // Add popup with point info
+            marker.bindPopup(`
+                <div style="font-size: 12px;">
+                    <strong>Date:</strong> ${new Date(pointData.date_time).toLocaleString()}<br>
+                    <strong>Cyclone Speed (kts):</strong> ${pointData.cyclone_spd} kts<br>
+                    <strong>Wind Speed (kts):</strong> ${pointData.wind_spd} kts
+                </div>
+            `);
+
+            // Update track line
+            updateTrackLine();
+            updateTrackTable(); // Refresh table after adding a point
+            document.getElementById('pointCount').textContent = trackPoints.length;
+        }
+
+        function updateTrackLine() {
+            if (trackLine) {
+                map.removeLayer(trackLine);
+            }
+
+            if (trackPoints.length > 1) {
+                let coords = trackPoints.map(p => [p.coordinates[1], p.coordinates[0]]);
+                trackLine = L.polyline(coords, {
+                    color: '#2563eb',
+                    weight: 3,
+                    opacity: 0.7
+                }).addTo(map);
+            }
+        }
+
+        function updateTrackTable() {
+            const container = document.getElementById('trackTableContainer');
+
+            if (trackPoints.length === 0) {
+                container.innerHTML = '<div class="no-data-compact">No track points added yet.</div>';
+                return;
+            }
+
+            let tableHTML = `
+                <table class="track-table-compact">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Date & Time</th>
+                            <th>Lat</th>
+                            <th>Lng</th>
+                            <th>Cyclone Speed (kts)</th>
+                            <th>Wind Speed (kts)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+            `;
+
+            trackPoints.forEach((point, index) => {
+                const dateTime = new Date(point.date_time);
+                const formattedDate = dateTime.toLocaleDateString('en-CA').slice(5); // MM-DD
+                const formattedTime = dateTime.toLocaleTimeString('en-GB', {hour: '2-digit', minute: '2-digit'}); // HH:MM
+                const lat = point.coordinates[1].toFixed(2);
+                const lng = point.coordinates[0].toFixed(2);
+
+                tableHTML += `
+                    <tr>
+                        <td>${index + 1}</td>
+                        <td title="${dateTime.toISOString().replace('T', ' ').slice(0, 16)}">${formattedDate}<br/>${formattedTime}</td>
+                        <td>${lat}</td>
+                        <td>${lng}</td>
+                        <td>${point.cyclone_spd}</td>
+                        <td>${point.wind_spd}</td>
+                    </tr>
+                `;
+            });
+
+            tableHTML += '</tbody></table>';
+            container.innerHTML = tableHTML;
+        }
+
+        async function downloadTrack() {
+            if (trackPoints.length === 0) {
+                alert('Please add some track points first!');
+                return;
+            }
+
+            try {
+                let trackData = {
+                    points: trackPoints
+                };
+
+                let dataStr = JSON.stringify(trackData);
+                const result = await window.pywebview.api.save_track(dataStr);
+                if (result) {
+                    alert('Track saved successfully! Close window to continue.');
+                    window.pywebview.api.update_track_path(result);
+                } else {
+                    alert('Failed to save track. Please try again.');
+                }
+            } catch (error) {
+                alert('Error saving track: ' + error);
+            }
+        }
+
+        // Map click handler
+        map.on('click', function(e) {
+            if (isPointMode) {
+                showPointModal([e.latlng.lng, e.latlng.lat]);
+            }
+        });
+
+        // Auto-close date picker when date is selected
+        document.getElementById('dateInput').addEventListener('change', function(e) {
+            e.target.blur(); // Close the date picker
+        });
+
+        // Form submission handler
+        document.getElementById('pointForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+
+            let pointData = {
+                coordinates: currentClickCoords,
+                date_time: document.getElementById('dateInput').value + 'T' + document.getElementById('hourInput').value + ':00',
+                cyclone_spd: parseFloat(document.getElementById('cycloneSpeed').value),
+                wind_spd: parseFloat(document.getElementById('windSpeed').value)
+            };
+
+            addPointToTrack(pointData);
+            cancelPoint();
+        });
+
+        // Close modal when clicking outside
+        document.getElementById('pointModal').addEventListener('click', function(e) {
+            if (e.target === this) {
+                cancelPoint();
+            }
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,1139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Typhoon Data Table</title>
+    <style>
+        html, body {
+            height: 100%;
+            width: 100%;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f5f7fa;
+            min-height: 100vh;
+            min-width: 100vw;
+            padding: 0;
+            margin: 0;
+        }
+
+        .container {
+            width: 100vw;
+            height: 100vh;
+            margin: 0;
+            background: white;
+            border-radius: 0;
+            box-shadow: none;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .header {
+            background: #2c3e50;
+            color: white;
+            padding: 24px 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-shrink: 0;
+        }
+
+        .header-left h1 {
+            font-size: 1.8rem;
+            margin-bottom: 4px;
+            font-weight: 600;
+        }
+
+        .header-left p {
+            font-size: 0.95rem;
+            opacity: 0.85;
+            font-weight: 400;
+        }
+
+        .header-right {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+        }
+
+        .file-input-container {
+            position: relative;
+            overflow: hidden;
+            display: inline-block;
+        }
+
+        .file-input {
+            position: absolute;
+            left: -9999px;
+            opacity: 0;
+        }
+
+        .file-btn {
+            background: #3498db;
+            color: white;
+            padding: 10px 20px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            font-weight: 500;
+            border: none;
+            transition: background-color 0.2s ease;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .file-btn:hover {
+            background: #2980b9;
+        }
+
+        .refresh-btn {
+            background: transparent;
+            color: white;
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            padding: 8px 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            transition: all 0.2s ease;
+        }
+
+        .refresh-btn:hover {
+            background: rgba(255, 255, 255, 0.1);
+            border-color: rgba(255, 255, 255, 0.5);
+        }
+
+        .main-content {
+            flex: 1 1 auto;
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
+        }
+
+        .table-wrapper {
+            position: relative;
+            margin: 0;
+            flex: 1 1 auto;
+            min-height: 0;
+            overflow: auto;
+            border: 1px solid #e1e8ed;
+            /* Subtract header and stats bar height from container height */
+            max-height: calc(85vh - 120px - 110px); /* header ~120px, stats bar ~110px */
+        }
+
+        .table-container {
+            min-width: 100%;
+            height: 100%;
+            overflow: auto;
+            position: relative;
+        }
+
+        table {
+            width: 100%;
+            min-width: 1200px;
+            border-collapse: collapse;
+            background: white;
+            font-size: 0.85rem;
+            position: relative;
+        }
+
+        thead {
+            position: sticky;
+            top: 0;
+            z-index: 20;
+            background: #34495e;
+        }
+
+        /* Ensure the first row of headers spans both rows properly */
+        thead tr:first-child th[rowspan="2"] {
+            position: sticky;
+            top: 0;
+            z-index: 20;
+        }
+
+        th {
+            background: #34495e;
+            color: white;
+            padding: 14px 12px;
+            text-align: center;
+            font-weight: 600;
+            position: sticky;
+            top: 0;
+            z-index: 20;
+            border-right: 1px solid #2c3e50;
+            white-space: nowrap;
+            cursor: pointer;
+            user-select: none;
+            transition: background-color 0.2s ease;
+        }
+
+        th:hover {
+            background: #2c3e50;
+            border-right: 1px solid #2c3e50; /* Match border to hover background */
+        }
+
+        th.sortable {
+            position: relative;
+        }
+
+        th.sortable::after {
+            content: '↕';
+            position: absolute;
+            right: 8px;
+            opacity: 0.6;
+            font-size: 0.8rem;
+        }
+
+        th.sort-asc::after {
+            content: '↑';
+            opacity: 1;
+        }
+
+        th.sort-desc::after {
+            content: '↓';
+            opacity: 1;
+        }
+
+        th:last-child {
+            border-right: none;
+        }
+
+        /* Ensure last child in second row also has no border */
+        thead tr:nth-child(2) th:last-child {
+            border-right: none;
+        }
+
+        th.typhoon-name {
+            min-width: 140px;
+            text-align: left;
+            position: sticky;
+            left: 0;
+            z-index: 21;
+            cursor: default;
+            border-right: 3px solid #bdc3c7; /* Delimiter line */
+        }
+
+        th.typhoon-name:hover {
+            background: #2c3e50;
+            border-right: 3px solid #2c3e50; /* Match border to hover background */
+        }
+
+        th.typhoon-name::after {
+            content: none;
+        }
+
+        th.speed {
+            min-width: 120px;
+        }
+
+        th.date-range {
+            min-width: 180px;
+        }
+
+        th.distance {
+            min-width: 100px;
+        }
+
+        th.diff {
+            min-width: 110px;
+        }
+
+        /* Multilevel header styles */
+        th[rowspan="2"] {
+            vertical-align: middle;
+            border-right: 1px solid #2c3e50; /* Keep border for rowspan headers but match background */
+        }
+
+        th[colspan="2"] {
+            text-align: center;
+            font-size: 0.9rem;
+            border-right: none; /* Remove right border from colspan headers */
+            border-bottom: none; /* Remove bottom border from colspan headers */
+        }
+
+        th[colspan="2"]:hover {
+            background: #2c3e50;
+            border-right: none; /* Keep no border on hover for colspan headers */
+        }
+
+        /* Ensure proper sticky positioning for multilevel headers */
+        thead tr:first-child th {
+            position: sticky;
+            top: 0;
+            z-index: 20;
+        }
+
+        /* Ensure typhoon header stays sticky during horizontal scroll */
+        thead tr:first-child th.typhoon-name {
+            position: sticky;
+            left: 0;
+            top: 0;
+            z-index: 25; /* Much higher than other headers to prevent overlap */
+            border-right: 3px solid #bdc3c7; /* Delimiter line */
+        }
+
+        /* Second row headers should not be sticky - they flow with the first row */
+        thead tr:nth-child(2) th {
+            /* Remove sticky positioning for second row */
+        }
+
+        /* Second row of headers */
+        thead tr:nth-child(2) th {
+            background: #2c3e50;
+            font-size: 0.8rem;
+            padding: 10px 8px;
+            border-right: none; /* Remove borders from second row headers */
+            border-bottom: none; /* Remove bottom border to prevent top line */
+        }
+
+        td {
+            padding: 12px;
+            text-align: center;
+            border-bottom: 1px solid #e1e8ed;
+            border-right: 1px solid #e1e8ed;
+            transition: background-color 0.15s ease;
+            white-space: nowrap;
+        }
+
+        td:last-child {
+            border-right: none;
+        }
+
+        td.typhoon-name {
+            border-right: 3px solid #bdc3c7; /* Delimiter line for data rows */
+        }
+
+        tr:nth-child(even) {
+            background-color: #f8f9fa;
+        }
+
+        tr:hover {
+            background-color: #e3f2fd;
+        }
+
+        .typhoon-name {
+            font-weight: 600;
+            color: #2c3e50;
+            text-align: left;
+            position: sticky;
+            left: 0;
+            background: white;
+            z-index: 15;
+            border-right: 2px solid #bdc3c7;
+        }
+
+        .average-row {
+            background-color: #fff8e1 !important;
+            font-weight: 600;
+            color: #f57c00;
+        }
+
+        .average-row:hover {
+            background-color: #ffecb3 !important;
+        }
+
+        .average-row .typhoon-name {
+            background-color: #fff8e1 !important;
+        }
+
+        tr:nth-child(even) .typhoon-name {
+            background-color: #f8f9fa;
+        }
+
+        tr:hover .typhoon-name {
+            background-color: #e3f2fd;
+        }
+
+        /* Ensure sticky positioning works properly for data cells */
+        td.typhoon-name {
+            position: sticky;
+            left: 0;
+            z-index: 15;
+        }
+
+        .negative {
+            color: #e53e3e;
+            font-weight: 600;
+        }
+
+        .positive {
+            color: #38a169;
+            font-weight: 600;
+        }
+
+        .zero {
+            color: #718096;
+            font-weight: 600;
+        }
+
+        .speed-badge {
+            background: #3498db;
+            color: white;
+            padding: 4px 10px;
+            border-radius: 4px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            display: inline-block;
+            min-width: 50px;
+        }
+
+        .date-range {
+            font-size: 0.85rem;
+        }
+
+        .stats-bar {
+            background: #f7fafc;
+            border-top: 1px solid #e2e8f0;
+            padding: 20px;
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+            flex-shrink: 0;
+        }
+
+        .stat-item {
+            text-align: center;
+        }
+
+        .stat-number {
+            font-size: 1.4rem;
+            font-weight: 700;
+            color: #2d3748;
+        }
+
+        .stat-label {
+            font-size: 0.85rem;
+            color: #718096;
+            margin-top: 4px;
+            font-weight: 500;
+        }
+
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 60px 40px;
+            color: #718096;
+        }
+
+        .loading.active {
+            display: block;
+        }
+
+        .spinner {
+            border: 3px solid #e2e8f0;
+            border-top: 3px solid #3498db;
+            border-radius: 50%;
+            width: 32px;
+            height: 32px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 16px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .file-status {
+            color: rgba(255, 255, 255, 0.8);
+            font-size: 0.8rem;
+            margin-left: 12px;
+        }
+
+        .error-message {
+            background: #fed7d7;
+            color: #c53030;
+            padding: 12px 20px;
+            margin: 20px;
+            border-radius: 6px;
+            border-left: 4px solid #e53e3e;
+            display: none;
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                width: 98vw;
+                height: 98vh;
+                margin: 10px;
+                border-radius: 6px;
+            }
+            .header {
+                flex-direction: column;
+                gap: 16px;
+                align-items: flex-start;
+            }
+            .header-right {
+                width: 100%;
+                justify-content: flex-start;
+            }
+            .table-wrapper {
+                max-height: 300px;
+            }
+            table {
+                font-size: 0.8rem;
+            }
+            th, td {
+                padding: 10px 8px;
+            }
+            .stats-bar {
+                flex-direction: column;
+                gap: 16px;
+            }
+        }
+
+        /* Custom scrollbars */
+        .table-wrapper::-webkit-scrollbar {
+            width: 12px;
+            height: 12px;
+        }
+        .table-wrapper::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 6px;
+        }
+        .table-wrapper::-webkit-scrollbar-thumb {
+            background: #c1c1c1;
+            border-radius: 6px;
+        }
+        .table-wrapper::-webkit-scrollbar-thumb:hover {
+            background: #a8a8a8;
+        }
+        .table-wrapper::-webkit-scrollbar-corner {
+            background: #f1f1f1;
+        }
+
+        .stat-number.typhoons {
+            color: #2d3748;
+        }
+        .stat-number.speed {
+            color: #3498db;
+        }
+        .stat-number.increase {
+            color: #16a34a;
+        }
+        .stat-number.decrease {
+            color: #dc2626;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <div class="header-left">
+                <h1>🌪️ Typhoon Impact Analysis</h1>
+                <p>Boat Traffic Analysis During Typhoon Events</p>
+            </div>
+            <div class="header-right">
+                <div class="file-input-container">
+                    <button class="file-btn" onclick="openFileDialog()">📁 Load CSV File</button>
+                </div>
+                <button class="refresh-btn" onclick="refreshData()">
+                    🔄 Refresh
+                </button>
+                <span class="file-status" id="fileStatus">No file loaded</span>
+            </div>
+        </div>
+
+        <div class="error-message" id="errorMessage"></div>
+
+        <div class="loading" id="loading">
+            <div class="spinner"></div>
+            <p>Loading typhoon data...</p>
+        </div>
+
+        <div class="main-content">
+            <div class="table-wrapper" id="tableWrapper">
+                <div class="table-container">
+                    <table id="typhoonTable">
+                        <thead>
+                            <!-- Headers will be populated by JavaScript -->
+                        </thead>
+                        <tbody id="tableBody">
+                            <!-- Data will be populated by JavaScript -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="stats-bar">
+            <div class="stat-item">
+                <div class="stat-number typhoons" id="totalTyphoons">0</div>
+                <div class="stat-label">Total Typhoons</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-number speed" id="avgSpeed">0.0</div>
+                <div class="stat-label">Avg Speed (knots)</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-number increase" id="maxIncrease">+0.0%</div>
+                <div class="stat-label">Max Traffic Increase</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-number decrease" id="maxDecrease">-0.0%</div>
+                <div class="stat-label">Max Traffic Decrease</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Data will be loaded from CSV file
+        let typhoonData = [];
+
+        // Function to load CSV file from server
+        async function loadDefaultCSV() {
+            try {
+                // We don't try to fetch the CSV directly
+                // The data will be injected by Python backend on page load
+                // Just initialize the empty table
+                populateTable();
+                calculateStats();
+                addSortListeners();
+                return true;
+            } catch (error) {
+                console.error('Error initializing table:', error);
+                showError(`Error initializing table: ${error.message}`);
+                return false;
+            }
+        }
+
+        function formatValue(value, isPercentage = false, isAverage = false) {
+            if (value === "" || value === null || value === undefined) {
+                return "";
+            }
+
+            // For average row, don't add percentage symbol
+            if (isAverage && isPercentage) {
+                return value;
+            }
+
+            if (isPercentage) {
+                const num = parseFloat(value);
+                if (num > 0) {
+                    return `+${value}%`;
+                } else if (num < 0) {
+                    return `${value}%`;
+                } else {
+                    return `${value}%`;
+                }
+            }
+
+            return value;
+        }
+
+        function formatOneDecimal(value) {
+            if (value === "" || value === null || value === undefined || isNaN(value)) return value;
+            return parseFloat(value).toFixed(1);
+        }
+
+        function getValueClass(value, isAverage = false) {
+            if (value === "" || value === null || value === undefined || isAverage) {
+                return "";
+            }
+
+            const num = parseFloat(value);
+            if (num > 0) {
+                return "positive";
+            } else if (num < 0) {
+                return "negative";
+            } else {
+                return "zero";
+            }
+        }
+
+        function formatDateRangeVerbose(dateRange) {
+            if (!dateRange || typeof dateRange !== 'string') return dateRange;
+
+            // If it already contains month abbreviations (e.g., Jan, Feb), it's already formatted
+            const monthAbbreviations = /Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec/;
+            if (monthAbbreviations.test(dateRange)) {
+                return dateRange;
+            }
+
+            // Check if it follows the date range pattern
+            if (!dateRange.includes(' to ')) return dateRange;
+
+            const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+            function formatDate(dateStr) {
+                // Handle cases with "undefined" or any other invalid format
+                if (dateStr.includes('undefined') || dateStr.includes('??')) {
+                    const parts = dateStr.split('-');
+                    if (parts.length === 3) {
+                        const year = parts[0];
+                        const day = parts[2];
+                        return `${year}-???-${day}`; // Placeholder for unknown month
+                    }
+                    return dateStr;
+                }
+
+                // Normal case with YYYY-MM-DD format
+                const parts = dateStr.split('-');
+                if (parts.length !== 3) return dateStr;
+
+                const [year, month, day] = parts;
+
+                // Validate each part
+                if (!year || !month || !day ||
+                    isNaN(parseInt(year)) ||
+                    isNaN(parseInt(month)) ||
+                    isNaN(parseInt(day))) {
+                    return dateStr;
+                }
+
+                const monthNum = parseInt(month, 10);
+                if (monthNum < 1 || monthNum > 12) {
+                    return `${year}-???-${day}`;
+                }
+
+                return `${year}-${months[monthNum - 1]}-${day}`;
+            }
+
+            const [start, end] = dateRange.split(' to ');
+            return `${formatDate(start)} to ${formatDate(end)}`;
+        }
+
+        function populateTable() {
+            const tableBody = document.getElementById('tableBody');
+            if (!tableBody) {
+                console.error('Table body element not found');
+                return;
+            }
+
+            tableBody.innerHTML = '';
+
+            // Make sure groundColumns is initialized
+            if ((!groundColumns || groundColumns.length === 0) && typhoonData.length > 0) {
+                detectGroundColumns();
+            }
+
+            // If no data, show empty message
+            if (!typhoonData || typhoonData.length === 0) {
+                tableBody.innerHTML = '<tr><td colspan="100%" style="text-align:center;padding:20px;">No data available</td></tr>';
+                return;
+            }
+
+            typhoonData.forEach((row, index) => {
+                const tr = document.createElement('tr');
+
+                // Build the HTML dynamically based on detected ground columns
+                let rowHTML = `
+                    <td class="typhoon-name">${row.typhoon}</td>
+                    <td>${row.speed ? `<span class="speed-badge">${formatOneDecimal(row.speed)}</span>` : ''}</td>
+                    <td class="date-range">${row.dateRange ? formatDateRangeVerbose(row.dateRange) : ''}</td>
+                `;
+
+                // Add dynamic ground columns
+                groundColumns.forEach(ground => {
+                    rowHTML += `
+                        <td>${formatOneDecimal(row[ground.distanceKey])}</td>
+                        <td class="${getValueClass(row[ground.diffKey], row.isAverage)}">${formatValue(formatOneDecimal(row[ground.diffKey]), true, row.isAverage)}</td>
+                    `;
+                });
+
+                tr.innerHTML = rowHTML;
+                tableBody.appendChild(tr);
+            });
+
+            // Re-add sort listeners after repopulating
+            addSortListeners();
+        }
+
+        function calculateStats() {
+            const actualTyphoons = typhoonData.filter(t => !t.isAverage);
+            const totalTyphoons = actualTyphoons.length;
+
+            if (totalTyphoons === 0) {
+                document.getElementById('totalTyphoons').textContent = '0';
+                document.getElementById('avgSpeed').textContent = '0.0';
+                document.getElementById('maxIncrease').textContent = '+0.0%';
+                document.getElementById('maxDecrease').textContent = '-0.0%';
+                return;
+            }
+
+            const avgSpeed = actualTyphoons.reduce((sum, t) => sum + parseFloat(t.speed || 0), 0) / totalTyphoons;
+
+            // Gather all Boat Diff% values (G0-G4) for all typhoons
+            let allDiffs = [];
+            actualTyphoons.forEach(t => {
+                groundColumns.forEach(ground => {
+                    const val = parseFloat(t[ground.diffKey]);
+                    if (!isNaN(val)) allDiffs.push(val);
+                });
+            });
+            const maxIncrease = allDiffs.length ? Math.max(...allDiffs) : 0;
+            const maxDecrease = allDiffs.length ? Math.min(...allDiffs) : 0;
+
+            document.getElementById('totalTyphoons').textContent = totalTyphoons;
+            document.getElementById('avgSpeed').textContent = formatOneDecimal(avgSpeed);
+            document.getElementById('maxIncrease').textContent = `${maxIncrease > 0 ? '+' : ''}${formatOneDecimal(maxIncrease)}%`;
+            document.getElementById('maxDecrease').textContent = `${formatOneDecimal(maxDecrease)}%`;
+        }
+
+        function showError(message) {
+            const errorDiv = document.getElementById('errorMessage');
+            errorDiv.textContent = message;
+            errorDiv.style.display = 'block';
+            setTimeout(() => {
+                errorDiv.style.display = 'none';
+            }, 5000);
+        }
+
+        function updateFileStatus(filename) {
+            const status = document.getElementById('fileStatus');
+            status.textContent = filename ? `Loaded: ${filename}` : 'No file loaded';
+        }
+
+        // Store the current average daily boats row globally
+        let aveDailyBoats = [];
+        let groundColumns = []; // Store dynamic ground column information
+
+        function detectGroundColumns(headers = null) {
+            // Reset groundColumns
+            groundColumns = [];
+
+            if (headers) {
+                // Use headers if provided
+                const grounds = [];
+                for (let i = 3; i < headers.length; i += 2) {
+                    const distanceHeader = headers[i];
+                    const diffHeader = headers[i + 1];
+
+                    // Check if this is a ground column pair (Distance and Diff)
+                    // Handle both formats: "G0 Distance (km)" and "G0 (Boat Diff%)"
+                    if (distanceHeader && diffHeader &&
+                        distanceHeader.includes('Distance') &&
+                        (diffHeader.includes('Boat Diff') || diffHeader.includes('(Boat Diff'))) {
+
+                        // Extract ground number from header (e.g., "G0 Distance (km)" -> 0)
+                        const groundMatch = distanceHeader.match(/G(\d+)/);
+                        if (groundMatch) {
+                            const groundNum = parseInt(groundMatch[1]);
+                            grounds.push({
+                                number: groundNum,
+                                distanceIndex: i,
+                                diffIndex: i + 1,
+                                distanceKey: `g${groundNum}Distance`,
+                                diffKey: `g${groundNum}Diff`
+                            });
+                        }
+                    }
+                }
+                groundColumns = grounds.sort((a, b) => a.number - b.number); // Sort by ground number
+            }
+            else if (typhoonData && typhoonData.length > 0) {
+                // If no headers provided, check the first row of typhoonData
+                const firstRow = typhoonData[0];
+                for (let i = 0; i < 20; i++) { // check for up to 20 possible ground columns
+                    const distKey = `g${i}Distance`;
+                    const diffKey = `g${i}Diff`;
+                    if (distKey in firstRow || diffKey in firstRow) {
+                        groundColumns.push({
+                            number: i,
+                            distanceKey: distKey,
+                            diffKey: diffKey
+                        });
+                    }
+                }
+            }
+
+            return groundColumns;
+        }
+
+        function updateTableHeaders(aveDailyBoats) {
+            const thead = document.querySelector('#typhoonTable thead');
+            if (!thead) {
+                console.error('Table thead element not found');
+                return;
+            }
+
+            let header_cells = [];
+            let sub_header_cells = [];
+
+            // First three columns
+            header_cells.push('<th class="typhoon-name" rowspan="2" data-col="typhoon">Typhoon</th>');
+            header_cells.push('<th class="speed" rowspan="2" data-col="speed">Ave. Storm Speed <br>(knot)</th>');
+            header_cells.push('<th class="date-range" rowspan="2" data-col="dateRange">Date Range</th>');
+
+            // Dynamic ground columns
+            groundColumns.forEach(ground => {
+                const ave_boats = aveDailyBoats[ground.diffIndex] ? aveDailyBoats[ground.diffIndex] : '';
+                header_cells.push(`<th colspan="2">Ground ${ground.number} (${ave_boats} average daily boats)</th>`);
+                sub_header_cells.push(`<th class="distance" data-col="${ground.distanceKey}">Distance (km)</th>`);
+                sub_header_cells.push(`<th class="diff" data-col="${ground.diffKey}">% Change from the average</th>`);
+            });
+
+            thead.innerHTML = `
+                <tr>${header_cells.join('')}</tr>
+                <tr>${sub_header_cells.join('')}</tr>
+            `;
+        }
+
+        function parseCSV(csvText) {
+            const lines = csvText.trim().split('\n');
+            const headers = lines[0].split(',').map(h => h.trim());
+            aveDailyBoats = lines.length > 1 ? lines[1].split(',').map(v => v.trim()) : [];
+
+            // Detect ground columns dynamically
+            groundColumns = detectGroundColumns(headers);
+
+            const data = [];
+            for (let i = 2; i < lines.length; i++) { // start from 2 to skip header and ave row
+                const values = lines[i].split(',').map(v => v.trim());
+                if (values.length === headers.length) {
+                    // Check and sanitize the date range
+                    let dateRange = values[2];
+                    if (dateRange && dateRange.includes('undefined')) {
+                        console.warn(`Found undefined in date range: ${dateRange}`);
+                        // Attempt to replace "undefined" with a month placeholder
+                        dateRange = dateRange.replace(/undefined/g, '??');
+                    }
+
+                    const row = {
+                        typhoon: values[0],
+                        speed: values[1],
+                        dateRange: dateRange
+                    };
+
+                    // Add dynamic ground columns
+                    groundColumns.forEach(ground => {
+                        row[ground.distanceKey] = values[ground.distanceIndex];
+                        row[ground.diffKey] = values[ground.diffIndex];
+                    });
+
+                    data.push(row);
+                }
+            }
+            return data;
+        }
+
+        function loadCSVFile(file) {
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const csvData = parseCSV(e.target.result);
+                    updateTableHeaders(aveDailyBoats);
+                    if (csvData.length === 0) {
+                        throw new Error('No valid data found in CSV file');
+                    }
+
+                    typhoonData = csvData;
+                    originalData = []; // Reset original data
+                    currentSort = { column: null, direction: 'asc' };
+                    populateTable();
+                    calculateStats();
+                    updateFileStatus(file.name);
+                    addSortListeners();
+
+                } catch (error) {
+                    showError(`Error parsing CSV file: ${error.message}`);
+                }
+            };
+            reader.onerror = function() {
+                showError('Error reading file');
+            };
+            reader.readAsText(file);
+        }
+
+        function refreshData() {
+            const loading = document.getElementById('loading');
+            const tableWrapper = document.getElementById('tableWrapper');
+
+            loading.classList.add('active');
+            tableWrapper.style.display = 'none';
+
+            setTimeout(() => {
+                loading.classList.remove('active');
+                tableWrapper.style.display = 'block';
+                populateTable();
+                calculateStats();
+            }, 800);
+        }
+
+        // Sorting functionality
+        let currentSort = { column: null, direction: 'asc' };
+        let originalData = []; // Store original data order
+
+        function sortTable(colKey, columnIndex) {
+            // Store original data on first sort
+            if (originalData.length === 0) {
+                originalData = [...typhoonData];
+            }
+
+            // Determine sort direction
+            if (currentSort.column === colKey) {
+                currentSort.direction = currentSort.direction === 'asc' ? 'desc' : 'asc';
+            } else {
+                currentSort.column = colKey;
+                currentSort.direction = 'asc';
+            }
+
+            // Sort the data
+            typhoonData.sort((a, b) => {
+                let aVal = getColumnValue(a, colKey);
+                let bVal = getColumnValue(b, colKey);
+
+                // Handle numeric values
+                if (!isNaN(aVal) && !isNaN(bVal)) {
+                    aVal = parseFloat(aVal);
+                    bVal = parseFloat(bVal);
+                }
+
+                if (currentSort.direction === 'asc') {
+                    return aVal > bVal ? 1 : aVal < bVal ? -1 : 0;
+                } else {
+                    return aVal < bVal ? 1 : aVal > bVal ? -1 : 0;
+                }
+            });
+
+            // Update sort indicators
+            updateSortIndicators(columnIndex);
+
+            // Repopulate table
+            populateTable();
+        }
+
+        function getColumnValue(row, colKey) {
+            const value = row[colKey];
+
+            // For percentage columns, extract numeric value
+            if (colKey && colKey.includes('Diff')) {
+                return parseFloat(value) || 0;
+            }
+
+            // For speed column, extract numeric value
+            if (colKey === 'speed') {
+                return parseFloat(value) || 0;
+            }
+
+            // For distance columns, extract numeric value
+            if (colKey && colKey.includes('Distance')) {
+                return parseFloat(value) || 0;
+            }
+
+            return value;
+        }
+
+        function updateSortIndicators(columnIndex) {
+            const headers = document.querySelectorAll('#typhoonTable thead tr:nth-child(2) th, #typhoonTable thead tr:first-child th[data-col]');
+            headers.forEach((header) => {
+                header.classList.remove('sort-asc', 'sort-desc');
+                const colKey = header.getAttribute('data-col');
+                if (colKey && colKey === currentSort.column) {
+                    header.classList.add(currentSort.direction === 'asc' ? 'sort-asc' : 'sort-desc');
+                }
+            });
+        }
+
+        function resetToOriginalOrder() {
+            if (originalData.length > 0) {
+                typhoonData = [...originalData];
+                currentSort = { column: null, direction: 'asc' };
+                updateSortIndicators(null);
+                populateTable();
+            }
+        }
+
+        function addSortListeners() {
+            const headers = document.querySelectorAll('#typhoonTable thead tr:nth-child(2) th, #typhoonTable thead tr:first-child th[data-col]');
+            if (!headers || headers.length === 0) {
+                console.log('No headers found for sorting');
+                return;
+            }
+
+            headers.forEach((header, index) => {
+                const colKey = header.getAttribute('data-col');
+                if (!colKey) return;
+                header.classList.add('sortable');
+                // Remove existing click listeners to prevent duplicates
+                header.removeEventListener('click', header._sortHandler);
+                // Create new handler and store reference
+                header._sortHandler = () => sortTable(colKey, index);
+                header.addEventListener('click', header._sortHandler);
+            });
+        }
+
+        // Initialize table
+        async function initializeTable() {
+            // The data will be injected by Python backend during page load
+            // We just verify that everything is loaded properly
+
+            // Verify groundColumns has been populated
+            if (!groundColumns || groundColumns.length === 0) {
+                detectGroundColumns();
+            }
+
+            // Add sort listeners to make columns sortable (only if headers exist)
+            addSortListeners();
+
+            // Don't show "No data loaded" message here - let the data loading handle it
+            // The Python backend will inject data and call updateTableData
+        }
+
+        // File input handler
+        function openFileDialog() {
+            if (window.pywebview && window.pywebview.api && window.pywebview.api.open_csv_dialog) {
+                window.pywebview.api.open_csv_dialog();
+            } else {
+                alert('File dialog is not available.');
+            }
+        }
+
+        // Add data update function for dynamic updates
+        function updateTableData(newData) {
+            // This is called from Python/webview
+            // Assume aveDailyBoats is already set globally if needed
+
+            // Check if we have valid data
+            if (!newData || newData.length === 0) {
+                typhoonData = [];
+                // Don't try to update headers if no data
+                populateTable();
+                calculateStats();
+                return;
+            }
+
+            // Update headers first
+            updateTableHeaders(aveDailyBoats);
+
+            // Then update data
+            typhoonData = newData;
+            originalData = []; // Reset original data
+            currentSort = { column: null, direction: 'asc' };
+            populateTable();
+            calculateStats();
+            addSortListeners();
+        }
+
+
+
+        // Initialize on page load
+        document.addEventListener('DOMContentLoaded', initializeTable);
+
+        // Export functions for pywebview integration
+        if (typeof window !== 'undefined') {
+            window.updateTyphoonData = updateTableData;
+            window.loadCSVData = function(csvText) {
+                try {
+                    if (!csvText || csvText.trim() === '') {
+                        updateTableData([]);
+                        return true;
+                    }
+
+                    const csvData = parseCSV(csvText);
+                    updateTableData(csvData);
+                    return true;
+                } catch (error) {
+                    console.error('Error parsing CSV data:', error);
+                    showError(`Error parsing CSV data: ${error.message}`);
+                    // Try to show empty table instead of failing completely
+                    updateTableData([]);
+                    return false;
+                }
+            };
+        }
+    </script>
+</body>
+</html>

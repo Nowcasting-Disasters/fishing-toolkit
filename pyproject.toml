@@ -1,0 +1,36 @@
+[tool.poetry]
+name = "fishing-study"
+version = "1.0.0"
+description = ""
+authors = ["Prince Garnett Goting <prince@ubx.ph>"]
+readme = "README.md"
+package-mode = false
+
+[tool.poetry.dependencies]
+python = ">=3.10,<3.11"
+pillow = "^11.0.0"
+requests = "^2.32.3"
+pandas = "^2.2.3"
+geopandas = "0.14.4"
+seaborn = "^0.13.2"
+matplotlib = "3.7.1"
+shapely = "^2.0.6"
+geopy = "^2.4.1"
+geojson = "^3.1.0"
+numpy = "1.26.4"
+scipy = "1.13.1"
+beautifulsoup4 = "^4.12.3"
+contextily = "^1.6.2"
+imageio = "^2.36.0"
+python-dotenv = "^1.1.0"
+pysimplegui = {git = "https://github.com/pfgoting/pysimplegui-5.0.7.git"}
+pywebview = "^5.3.1"
+
+[tool.poetry.group.dev.dependencies]
+pre-commit = "^4.0.1"
+pyinstaller = "^6.11.0"
+black = "^24.10.0"
+
+[build-system]
+requires = ["poetry-core"]
+build-backend = "poetry.core.masonry.api"
